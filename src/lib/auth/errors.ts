@@ -16,5 +16,18 @@ export function mapAuthError(error: unknown) {
     return "Код не подошёл или истёк. Запроси новый.";
   }
 
-  return "Не удалось войти. Проверь соединение и попробуй снова.";
+  if (
+    error instanceof TypeError ||
+    message.includes("failed to fetch") ||
+    message.includes("network") ||
+    message.includes("timeout")
+  ) {
+    return "Связь с сервисом входа прервалась. Код не отправлен — проверь интернет и нажми «Получить код» ещё раз.";
+  }
+
+  if (candidate.status === 401 || candidate.status === 403) {
+    return "Сервис входа временно недоступен. Мы уже сохранили адрес — попробуй ещё раз чуть позже.";
+  }
+
+  return "Код не отправился. Адрес сохранён — нажми «Получить код» ещё раз.";
 }

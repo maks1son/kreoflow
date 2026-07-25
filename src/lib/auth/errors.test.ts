@@ -13,7 +13,13 @@ describe("mapAuthError", () => {
       "Слишком много попыток. Подожди немного и попробуй снова.",
     );
     expect(mapAuthError(new Error("provider detail"))).toBe(
-      "Не удалось войти. Проверь соединение и попробуй снова.",
+      "Код не отправился. Адрес сохранён — нажми «Получить код» ещё раз.",
+    );
+  });
+
+  it("explains a network interruption without losing the next action", () => {
+    expect(mapAuthError(new TypeError("Failed to fetch"))).toBe(
+      "Связь с сервисом входа прервалась. Код не отправлен — проверь интернет и нажми «Получить код» ещё раз.",
     );
   });
 });
