@@ -1,6 +1,9 @@
 type AuthClient = {
   auth: {
-    signInWithOtp(input: { email: string; options: { shouldCreateUser: boolean } }): Promise<{ error: unknown }>;
+    signInWithOtp(input: {
+      email: string;
+      options: { shouldCreateUser: boolean; emailRedirectTo?: string };
+    }): Promise<{ error: unknown }>;
     verifyOtp(input: { email: string; token: string; type: "email" }): Promise<{ error: unknown }>;
     signOut(): Promise<{ error: unknown }>;
   };
@@ -26,27 +29,28 @@ function isTransientFailure(error: unknown) {
 async function requestOtp(
   client: AuthClient,
   email: string,
+  emailRedirectTo?: string,
 ): Promise<{ error: unknown }> {
   try {
     return await client.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: true },
+      options: { shouldCreateUser: true, emailRedirectTo },
     });
   } catch (error) {
     if (!isTransientFailure(error)) throw error;
     return client.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: true },
+      options: { shouldCreateUser: true, emailRedirectTo },
     });
   }
 }
 
 export function createAuthService(client: AuthClient) {
   return {
-    async requestEmailCode(email: string) {
-      let result = await requestOtp(client, email);
+    async requestEmailCode(email: string, emailRedirectTo?: string) {
+      let result = await requestOtp(client, email, emailRedirectTo);
       if (result.error && isTransientFailure(result.error)) {
-        result = await requestOtp(client, email);
+        result = await requestOtp(client, email, emailRedirectTo);
       }
       const { error } = result;
       if (error) throw error;

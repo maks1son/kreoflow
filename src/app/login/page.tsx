@@ -4,24 +4,23 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, LockKeyhole, Mail, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, LockKeyhole, Mail, RefreshCw } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { mapAuthError } from "@/lib/auth/errors";
-import { safeReturnPath } from "@/lib/auth/return-path";
-import { isValidEmail, normalizeEmail, normalizeOtp } from "@/lib/auth/validation";
+import { absoluteAuthReturnUrl, safeReturnPath } from "@/lib/auth/return-path";
+import { isValidEmail, normalizeEmail } from "@/lib/auth/validation";
 import { captureAnalyticsEvent } from "@/lib/analytics";
 import authProofImage from "../../../public/media/campaign/kreoflow-editorial-watch-still-life.webp";
 import "./login.css";
 
-type LoginStep = "email" | "code";
+type LoginStep = "email" | "sent";
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { configured, loading: sessionLoading, user, requestEmailCode, verifyEmailCode } = useAuth();
+  const { configured, loading: sessionLoading, user, requestEmailCode } = useAuth();
   const [step, setStep] = useState<LoginStep>("email");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -33,7 +32,10 @@ function LoginContent() {
   );
 
   useEffect(() => {
-    if (!sessionLoading && user) router.replace(returnTo);
+    if (!sessionLoading && user) {
+      captureAnalyticsEvent("email_auth_completed", { return_to: returnTo });
+      router.replace(returnTo);
+    }
   }, [returnTo, router, sessionLoading, user]);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ function LoginContent() {
 
   async function sendCode(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    const isResend = step === "code";
+    const isResend = step === "sent";
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) {
       setError("Проверь адрес почты.");
@@ -55,39 +57,20 @@ function LoginContent() {
     setError("");
     setNotice("");
     try {
-      await requestEmailCode(normalized);
+      const emailRedirectTo = absoluteAuthReturnUrl(
+        window.location.origin,
+        window.location.pathname,
+        returnTo,
+      );
+      await requestEmailCode(normalized, emailRedirectTo);
       captureAnalyticsEvent("email_auth_started", {
         is_resend: isResend,
         return_to: returnTo,
       });
       setEmail(normalized);
-      setCode("");
-      setStep("code");
+      setStep("sent");
       setResendIn(60);
-      setNotice("Код отправлен. Проверь входящие и папку «Спам».");
-    } catch (authError) {
-      setError(mapAuthError(authError));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function verifyCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const normalizedCode = normalizeOtp(code);
-    if (normalizedCode.length !== 6) {
-      setError("Введи все шесть цифр кода.");
-      return;
-    }
-
-    setSubmitting(true);
-    setError("");
-    setNotice("");
-    try {
-      await verifyEmailCode(email, normalizedCode);
-      captureAnalyticsEvent("email_auth_completed", { return_to: returnTo });
-      setNotice("Готово. Открываем Studio…");
-      router.replace(returnTo);
+      setNotice("Ссылка отправлена. Проверь входящие и папку «Спам».");
     } catch (authError) {
       setError(mapAuthError(authError));
     } finally {
@@ -97,7 +80,6 @@ function LoginContent() {
 
   function editEmail() {
     setStep("email");
-    setCode("");
     setError("");
     setNotice("");
     setResendIn(0);
@@ -136,14 +118,14 @@ function LoginContent() {
         <div className="auth-card">
           <div className="auth-card__index">{step === "email" ? "01" : "02"} / 02</div>
           <div className="auth-card__icon" aria-hidden="true">
-            {step === "email" ? <Mail /> : <span>•••</span>}
+            <Mail />
           </div>
 
           {step === "email" ? (
             <>
               <p className="auth-eyebrow">Личный кабинет</p>
               <h2>Войти в KreoFlow</h2>
-              <p className="auth-intro">Пришлём шестизначный код. Введёшь его один раз — дальше останешься в аккаунте.</p>
+              <p className="auth-intro">Пришлём безопасную ссылку. Нажмёшь её один раз — дальше останешься в аккаунте.</p>
 
               <form onSubmit={sendCode} className="auth-form" noValidate>
                 <label htmlFor="auth-email">Электронная почта</label>
@@ -163,7 +145,7 @@ function LoginContent() {
                   />
                 </div>
                 <button type="submit" className="auth-submit rf-focus" disabled={submitting || !configured}>
-                  {submitting ? "Отправляем…" : "Получить код"}
+                  {submitting ? "Отправляем…" : "Получить ссылку"}
                   <ArrowRight size={18} aria-hidden="true" />
                 </button>
               </form>
@@ -171,29 +153,11 @@ function LoginContent() {
           ) : (
             <>
               <p className="auth-eyebrow">Проверь почту</p>
-              <h2>Введи код</h2>
-              <p className="auth-intro">Шесть цифр отправлены на <strong>{email}</strong></p>
-
-              <form onSubmit={verifyCode} className="auth-form" noValidate>
-                <label htmlFor="auth-code">Код из письма</label>
-                <input
-                  id="auth-code"
-                  className="auth-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  autoFocus
-                  value={code}
-                  onChange={(event) => setCode(normalizeOtp(event.target.value))}
-                  placeholder="000000"
-                  maxLength={6}
-                  disabled={submitting}
-                  aria-describedby="auth-feedback"
-                />
-                <button type="submit" className="auth-submit rf-focus" disabled={submitting || code.length !== 6}>
-                  {submitting ? "Проверяем…" : "Войти"}
-                  <Check size={18} aria-hidden="true" />
-                </button>
-              </form>
+              <h2>Открой письмо</h2>
+              <p className="auth-intro">
+                Ссылка для входа отправлена на <strong>{email}</strong>. Нажми кнопку
+                подтверждения в письме — KreoFlow откроет Studio автоматически.
+              </p>
 
               <div className="auth-secondary">
                 <button type="button" onClick={editEmail} disabled={submitting}>Изменить почту</button>

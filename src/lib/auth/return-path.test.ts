@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeReturnPath } from "./return-path";
+import { absoluteAuthReturnUrl, safeReturnPath } from "./return-path";
 
 describe("safeReturnPath", () => {
   it("allows application-relative paths", () => {
@@ -9,5 +9,15 @@ describe("safeReturnPath", () => {
   it("rejects external and protocol-relative redirects", () => {
     expect(safeReturnPath("https://attacker.example", "/studio")).toBe("/studio");
     expect(safeReturnPath("//attacker.example", "/studio")).toBe("/studio");
+  });
+
+  it("keeps the GitHub Pages base path in email login redirects", () => {
+    expect(
+      absoluteAuthReturnUrl(
+        "https://maks1son.github.io",
+        "/kreoflow/login",
+        "/studio",
+      ),
+    ).toBe("https://maks1son.github.io/kreoflow/studio");
   });
 });

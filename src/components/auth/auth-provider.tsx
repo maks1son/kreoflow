@@ -8,7 +8,7 @@ import type { AuthState } from "@/lib/auth/types";
 import { identifyAnalyticsUser, resetAnalyticsUser } from "@/lib/analytics";
 
 type AuthContextValue = AuthState & {
-  requestEmailCode(email: string): Promise<void>;
+  requestEmailCode(email: string, emailRedirectTo?: string): Promise<void>;
   verifyEmailCode(email: string, token: string): Promise<void>;
   signOut(): Promise<void>;
 };

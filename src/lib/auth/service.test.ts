@@ -2,17 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import { createAuthService } from "./service";
 
 describe("auth service", () => {
-  it("requests an OTP without forcing an existing user", async () => {
+  it("requests an email login link that returns to KreoFlow", async () => {
     const signInWithOtp = vi.fn().mockResolvedValue({ error: null });
     const service = createAuthService({
       auth: { signInWithOtp, verifyOtp: vi.fn(), signOut: vi.fn() },
     });
 
-    await service.requestEmailCode("max@example.com");
+    await service.requestEmailCode(
+      "max@example.com",
+      "https://maks1son.github.io/kreoflow/studio",
+    );
 
     expect(signInWithOtp).toHaveBeenCalledWith({
       email: "max@example.com",
-      options: { shouldCreateUser: true },
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: "https://maks1son.github.io/kreoflow/studio",
+      },
     });
   });
 

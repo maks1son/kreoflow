@@ -70,15 +70,14 @@ describe("LoginPage assets", () => {
     );
   });
 
-  it("tracks successful email code request and confirmation without the email", async () => {
+  it("asks the visitor to follow the email link instead of entering a missing code", async () => {
     const user = userEvent.setup();
     mocks.auth.requestEmailCode.mockResolvedValue(undefined);
-    mocks.auth.verifyEmailCode.mockResolvedValue(undefined);
     const { default: LoginPage } = await import("./page");
 
     render(<LoginPage />);
     await user.type(screen.getByPlaceholderText("you@example.com"), "max@example.com");
-    await user.click(screen.getByRole("button", { name: /Получить код/i }));
+    await user.click(screen.getByRole("button", { name: /Получить ссылку/i }));
 
     await waitFor(() => {
       expect(mocks.capture).toHaveBeenCalledWith("email_auth_started", {
@@ -87,14 +86,8 @@ describe("LoginPage assets", () => {
       });
     });
 
-    await user.type(screen.getByPlaceholderText("000000"), "123456");
-    await user.click(screen.getByRole("button", { name: /^Войти$/i }));
-
-    await waitFor(() => {
-      expect(mocks.capture).toHaveBeenCalledWith("email_auth_completed", {
-        return_to: "/studio",
-      });
-    });
+    expect(screen.getByRole("heading", { name: "Открой письмо" })).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("000000")).not.toBeInTheDocument();
     expect(JSON.stringify(mocks.capture.mock.calls)).not.toContain("max@example.com");
   });
 });
