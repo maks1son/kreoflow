@@ -16,6 +16,33 @@ describe("auth service", () => {
     });
   });
 
+  it("retries one transient network interruption", async () => {
+    const signInWithOtp = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ error: null });
+    const service = createAuthService({
+      auth: { signInWithOtp, verifyOtp: vi.fn(), signOut: vi.fn() },
+    });
+
+    await service.requestEmailCode("max@example.com");
+
+    expect(signInWithOtp).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a provider validation failure", async () => {
+    const providerError = { status: 400, message: "Email address is invalid" };
+    const signInWithOtp = vi.fn().mockResolvedValue({ error: providerError });
+    const service = createAuthService({
+      auth: { signInWithOtp, verifyOtp: vi.fn(), signOut: vi.fn() },
+    });
+
+    await expect(service.requestEmailCode("bad@example.com")).rejects.toBe(
+      providerError,
+    );
+    expect(signInWithOtp).toHaveBeenCalledTimes(1);
+  });
+
   it("verifies an email token and forwards provider failures", async () => {
     const providerError = new Error("invalid token");
     const verifyOtp = vi.fn().mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: providerError });

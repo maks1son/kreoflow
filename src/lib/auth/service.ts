@@ -6,13 +6,49 @@ type AuthClient = {
   };
 };
 
+type AuthFailure = {
+  message?: string;
+  status?: number;
+};
+
+function isTransientFailure(error: unknown) {
+  const candidate = (error || {}) as AuthFailure;
+  const message = candidate.message?.toLowerCase() || "";
+  return (
+    error instanceof TypeError ||
+    [502, 503, 504].includes(candidate.status || 0) ||
+    message.includes("failed to fetch") ||
+    message.includes("network") ||
+    message.includes("timeout")
+  );
+}
+
+async function requestOtp(
+  client: AuthClient,
+  email: string,
+): Promise<{ error: unknown }> {
+  try {
+    return await client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+  } catch (error) {
+    if (!isTransientFailure(error)) throw error;
+    return client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true },
+    });
+  }
+}
+
 export function createAuthService(client: AuthClient) {
   return {
     async requestEmailCode(email: string) {
-      const { error } = await client.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: true },
-      });
+      let result = await requestOtp(client, email);
+      if (result.error && isTransientFailure(result.error)) {
+        result = await requestOtp(client, email);
+      }
+      const { error } = result;
       if (error) throw error;
     },
     async verifyEmailCode(email: string, token: string) {
