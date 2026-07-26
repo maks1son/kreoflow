@@ -27,7 +27,7 @@ function LoginContent() {
   const [resendIn, setResendIn] = useState(0);
 
   const returnTo = useMemo(
-    () => safeReturnPath(searchParams.get("returnTo"), "/studio"),
+    () => safeReturnPath(searchParams.get("returnTo"), "/"),
     [searchParams],
   );
 

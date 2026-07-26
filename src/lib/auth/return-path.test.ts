@@ -16,8 +16,12 @@ describe("safeReturnPath", () => {
       absoluteAuthReturnUrl(
         "https://maks1son.github.io",
         "/kreoflow/login",
-        "/studio",
+        "/",
       ),
-    ).toBe("https://maks1son.github.io/kreoflow/studio");
+    ).toBe("https://maks1son.github.io/kreoflow/");
+  });
+
+  it("returns to the landing by default", () => {
+    expect(safeReturnPath(null)).toBe("/");
   });
 });

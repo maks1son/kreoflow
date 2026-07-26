@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  SynthesiaConfigurationError,
-  buildSynthesiaRequest,
-  createSynthesiaVideo,
-} from "./synthesia";
+  SyntxConfigurationError,
+  buildSyntxRequest,
+  createSyntxVideo,
+} from "./syntx";
 
 const draft = {
   projectName: "Запуск Nova One",
@@ -21,15 +21,15 @@ const draft = {
   language: "ru-RU",
 } as const;
 
-describe("Synthesia video engine", () => {
+describe("SYNTX production adapter", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("maps the KreoFlow draft to a private Synthesia template request", () => {
-    expect(buildSynthesiaRequest(draft)).toMatchObject({
-      provider: "synthesia",
+  it("maps the KreoFlow draft to a private SYNTX production request", () => {
+    expect(buildSyntxRequest(draft)).toMatchObject({
+      provider: "syntx",
       title: "Запуск Nova One",
       aspectRatio: "9:16",
       visibility: "private",
@@ -42,18 +42,18 @@ describe("Synthesia video engine", () => {
     });
   });
 
-  it("never calls Synthesia directly when the protected proxy is missing", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SYNTHESIA_PROXY_URL", "");
+  it("never calls the production provider directly when the protected proxy is missing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYNTX_PROXY_URL", "");
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    await expect(createSynthesiaVideo(draft)).rejects.toBeInstanceOf(
-      SynthesiaConfigurationError,
+    await expect(createSyntxVideo(draft)).rejects.toBeInstanceOf(
+      SyntxConfigurationError,
     );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("submits through the configured protected proxy", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SYNTHESIA_PROXY_URL", "https://video.example.com/jobs");
+    vi.stubEnv("NEXT_PUBLIC_SYNTX_PROXY_URL", "https://video.example.com/jobs");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ id: "video-123", status: "queued" }), {
         status: 200,
@@ -61,10 +61,10 @@ describe("Synthesia video engine", () => {
       }),
     );
 
-    await expect(createSynthesiaVideo(draft)).resolves.toEqual({
+    await expect(createSyntxVideo(draft)).resolves.toEqual({
       id: "video-123",
       status: "queued",
-      provider: "synthesia",
+      provider: "syntx",
     });
   });
 });

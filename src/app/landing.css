@@ -125,6 +125,91 @@
   stroke-width: 1.9;
 }
 
+.kfn-account,
+.kfn-account-loading {
+  justify-self: end;
+}
+
+.kfn-account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(244 240 232 / 0.22);
+  border-radius: 999px;
+  background: rgb(8 9 9 / 0.5);
+  backdrop-filter: blur(16px);
+}
+
+.kfn-account__email {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  max-width: min(26vw, 260px);
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+  font-size: 0.84rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.kfn-account__email i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--kfn-signal);
+  box-shadow: 0 0 0 4px rgb(143 165 255 / 0.12);
+}
+
+.kfn-account__email span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kfn-account__logout {
+  display: grid;
+  width: 42px;
+  min-height: 42px;
+  cursor: pointer;
+  place-items: center;
+  border: 0;
+  border-left: 1px solid rgb(244 240 232 / 0.16);
+  background: transparent;
+  color: inherit;
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.kfn-account__logout:hover {
+  background: rgb(244 240 232 / 0.08);
+  color: var(--kfn-signal);
+}
+
+.kfn-account__logout svg {
+  width: 16px;
+  height: 16px;
+}
+
+.kfn-account-loading {
+  display: grid;
+  width: 104px;
+  min-height: 42px;
+  place-items: center;
+  border: 1px solid rgb(244 240 232 / 0.16);
+  border-radius: 999px;
+}
+
+.kfn-account-loading i {
+  width: 42px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(244 240 232 / 0.18);
+}
+
 .kfn-hero-stage {
   position: absolute;
   inset: 73px 0 70px;
@@ -905,6 +990,12 @@
 
   .kfn-header-link {
     font-size: 0.92rem;
+  }
+
+  .kfn-account__email {
+    max-width: min(48vw, 220px);
+    padding-inline: 11px;
+    font-size: 0.78rem;
   }
 
   .kfn-hero-stage {

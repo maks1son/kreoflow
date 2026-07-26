@@ -82,10 +82,14 @@ describe("LoginPage assets", () => {
     await waitFor(() => {
       expect(mocks.capture).toHaveBeenCalledWith("email_auth_started", {
         is_resend: false,
-        return_to: "/studio",
+        return_to: "/",
       });
     });
 
+    expect(mocks.auth.requestEmailCode).toHaveBeenCalledWith(
+      "max@example.com",
+      "http://localhost:3000/",
+    );
     expect(screen.getByRole("heading", { name: "Открой письмо" })).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("000000")).not.toBeInTheDocument();
     expect(JSON.stringify(mocks.capture.mock.calls)).not.toContain("max@example.com");

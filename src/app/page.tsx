@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { LandingAuthControl } from "@/components/landing-auth-control";
 import { Button } from "@/components/ui/button";
 
 const mediaBase = process.env.GITHUB_PAGES === "true" ? "/kreoflow" : "";
@@ -80,10 +81,7 @@ function Hero() {
           <a href="#method">Процесс</a>
           <a href="#access">Старт</a>
         </nav>
-        <Link href="/login" prefetch={false} className="kfn-header-link">
-          Войти
-          <ArrowUpRight aria-hidden="true" />
-        </Link>
+        <LandingAuthControl />
       </header>
 
       <div className="kfn-hero-stage">
@@ -147,7 +145,7 @@ function CampaignIntro() {
           Собираем визуальную идею, в которой продукт живёт: в руках, на человеке, в свете, фактуре и движении. Потом превращаем её в серию рекламных креативов.
         </p>
         <Button asChild className="kfn-button kfn-button--signal">
-          <Link href="/brief" prefetch={false}>
+          <Link href="/studio" prefetch={false}>
             Показать продукт
             <ArrowUpRight aria-hidden="true" />
           </Link>
@@ -277,7 +275,7 @@ function Access() {
       <div className="kfn-access-offer">
         <p>Короткий бриф, визуальное направление и первый набор сцен для твоей рекламы.</p>
         <Button asChild className="kfn-button kfn-button--dark">
-          <Link href="/brief" prefetch={false}>
+          <Link href="/studio" prefetch={false}>
             Начать проект
             <ArrowUpRight aria-hidden="true" />
           </Link>

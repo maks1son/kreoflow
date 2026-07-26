@@ -28,9 +28,9 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   type AdVideoDraft,
-  createSynthesiaVideo,
-  isSynthesiaConnected,
-} from "@/lib/video-engine/synthesia";
+  createSyntxVideo,
+  isSyntxConnected,
+} from "@/lib/video-engine/syntx";
 import "./studio.css";
 
 const DRAFT_KEY = "kreoflow.video-draft.v1";
@@ -172,7 +172,7 @@ function VideoStudio() {
     ? draft.script.trim().split(/\s+/).filter(Boolean).length
     : 0;
   const isReady = completedSteps.length === 4;
-  const connected = isSynthesiaConnected();
+  const connected = isSyntxConnected();
 
   function update<K extends keyof AdVideoDraft>(key: K, value: AdVideoDraft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -212,21 +212,17 @@ function VideoStudio() {
 
     if (!connected) {
       setSubmission("prepared");
-      setFeedback(
-        "Проект сохранён и готов к Synthesia. Для реального рендера осталось подключить защищённый API-ключ.",
-      );
+      setFeedback("Проект сохранён и готов к производству.");
       return;
     }
 
     try {
-      const job = await createSynthesiaVideo(draft);
+      const job = await createSyntxVideo(draft);
       setSubmission("queued");
-      setFeedback(`Synthesia приняла проект. Номер задачи: ${job.id}.`);
+      setFeedback(`Проект принят в производство. Номер задачи: ${job.id}.`);
     } catch {
       setSubmission("error");
-      setFeedback(
-        "Synthesia не приняла проект. Черновик сохранён — можно повторить отправку.",
-      );
+      setFeedback("Не удалось запустить производство. Черновик сохранён — можно повторить.");
     }
   }
 
@@ -258,7 +254,7 @@ function VideoStudio() {
           <div className="studio-rail__intro">
             <p className="studio-kicker">Новый проект</p>
             <h1>Собери рекламный ролик.</h1>
-            <p>Заполни основу — KreoFlow подготовит проект к генерации в Synthesia.</p>
+            <p>Добавь продукт, выбери вайб и формат — KreoFlow соберёт проект для генерации.</p>
           </div>
 
           <div className="studio-progress" aria-label={`Готово на ${progress}%`}>
@@ -293,9 +289,9 @@ function VideoStudio() {
               <WandSparkles aria-hidden="true" />
             </div>
             <div>
-              <span>Видеодвижок</span>
-              <strong>Synthesia AI</strong>
-              <small>{connected ? "API подключён" : "Готов к подключению"}</small>
+              <span>Производство</span>
+              <strong>Генерация видео</strong>
+              <small>{connected ? "Готово к запуску" : "Проект будет подготовлен"}</small>
             </div>
             <i className={connected ? "is-connected" : ""} aria-hidden="true" />
           </div>
@@ -424,7 +420,7 @@ function VideoStudio() {
                   }
                 />
                 <ChoiceGroup
-                  label="Характер"
+                  label="Вайб ролика"
                   value={draft.style}
                   options={[
                     ["editorial", "Редакционный"],
@@ -442,7 +438,7 @@ function VideoStudio() {
             <section className="studio-form__section" data-complete={completedSteps.includes("script")}>
               <SectionHeading number="04" title="Текст ролика" done={completedSteps.includes("script")} />
               <Field
-                label="Текст для Synthesia"
+                label="Текст ролика"
                 htmlFor="script"
                 meta={`${wordCount} слов · ориентир 55–70`}
               >
@@ -504,8 +500,8 @@ function VideoStudio() {
                 {submission === "saving"
                   ? "Отправляем…"
                   : connected
-                    ? "Создать видео в Synthesia"
-                    : "Подготовить для Synthesia"}
+                    ? "Запустить генерацию"
+                    : "Подготовить проект"}
                 <ArrowRight aria-hidden="true" />
               </button>
             </footer>
@@ -563,8 +559,8 @@ function VideoStudio() {
             <div>
               <Sparkles aria-hidden="true" />
               <span>
-                <small>Движок</small>
-                <strong>Synthesia AI</strong>
+                <small>Статус</small>
+                <strong>Готов к сборке</strong>
               </span>
             </div>
           </div>

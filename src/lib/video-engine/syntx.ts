@@ -1,6 +1,6 @@
-export const SYNTHESIA_ENGINE = {
-  id: "synthesia",
-  name: "Synthesia",
+export const SYNTX_ENGINE = {
+  id: "syntx",
+  name: "SYNTX",
   mode: "template",
 } as const;
 
@@ -20,30 +20,30 @@ export type AdVideoDraft = {
   language: "ru-RU" | "en-US";
 };
 
-export type SynthesiaJob = {
+export type SyntxJob = {
   id: string;
   status: "queued" | "in_progress" | "complete" | "error";
-  provider: "synthesia";
+  provider: "syntx";
 };
 
-export class SynthesiaConfigurationError extends Error {
+export class SyntxConfigurationError extends Error {
   constructor() {
-    super("Synthesia proxy is not configured");
-    this.name = "SynthesiaConfigurationError";
+    super("Production proxy is not configured");
+    this.name = "SyntxConfigurationError";
   }
 }
 
-export function getSynthesiaProxyUrl() {
-  return process.env.NEXT_PUBLIC_SYNTHESIA_PROXY_URL?.trim() || "";
+export function getSyntxProxyUrl() {
+  return process.env.NEXT_PUBLIC_SYNTX_PROXY_URL?.trim() || "";
 }
 
-export function isSynthesiaConnected() {
-  return Boolean(getSynthesiaProxyUrl());
+export function isSyntxConnected() {
+  return Boolean(getSyntxProxyUrl());
 }
 
-export function buildSynthesiaRequest(draft: AdVideoDraft) {
+export function buildSyntxRequest(draft: AdVideoDraft) {
   return {
-    provider: SYNTHESIA_ENGINE.id,
+    provider: SYNTX_ENGINE.id,
     title: draft.projectName.trim() || `${draft.productName.trim()} — рекламный ролик`,
     aspectRatio: draft.format,
     visibility: "private",
@@ -64,26 +64,26 @@ export function buildSynthesiaRequest(draft: AdVideoDraft) {
   };
 }
 
-export async function createSynthesiaVideo(draft: AdVideoDraft): Promise<SynthesiaJob> {
-  const proxyUrl = getSynthesiaProxyUrl();
-  if (!proxyUrl) throw new SynthesiaConfigurationError();
+export async function createSyntxVideo(draft: AdVideoDraft): Promise<SyntxJob> {
+  const proxyUrl = getSyntxProxyUrl();
+  if (!proxyUrl) throw new SyntxConfigurationError();
 
   const response = await fetch(proxyUrl, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(buildSynthesiaRequest(draft)),
+    body: JSON.stringify(buildSyntxRequest(draft)),
   });
 
   if (!response.ok) {
-    throw new Error(`Synthesia request failed with status ${response.status}`);
+    throw new Error(`Production request failed with status ${response.status}`);
   }
 
-  const result = (await response.json()) as Partial<SynthesiaJob>;
-  if (!result.id) throw new Error("Synthesia response did not include a job id");
+  const result = (await response.json()) as Partial<SyntxJob>;
+  if (!result.id) throw new Error("Production response did not include a job id");
 
   return {
     id: result.id,
     status: result.status || "queued",
-    provider: "synthesia",
+    provider: "syntx",
   };
 }

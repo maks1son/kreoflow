@@ -61,7 +61,7 @@ describe("video studio", () => {
       "Один спокойный экран помогает быстрее завершать важное",
     );
     await user.type(
-      screen.getByLabelText(/Текст для Synthesia/),
+      screen.getByLabelText(/Текст ролика/),
       "Каждый день внимание распадается на десятки вкладок. NOVA ONE собирает задачи и следующий шаг в одном спокойном пространстве.",
     );
     await user.type(
@@ -75,11 +75,12 @@ describe("video studio", () => {
     });
 
     await user.click(
-      screen.getByRole("button", { name: "Подготовить для Synthesia" }),
+      screen.getByRole("button", { name: "Подготовить проект" }),
     );
     expect(
-      await screen.findByText(/Проект сохранён и готов к Synthesia/),
+      await screen.findByText(/Проект сохранён и готов к производству/),
     ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/Synthesia|SYNTX/i);
   }, 15_000);
 
   it("allows a visible hint to be dismissed manually", async () => {
