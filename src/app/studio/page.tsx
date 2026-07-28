@@ -28,9 +28,12 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   type AdVideoDraft,
-  createSyntxVideo,
-  isSyntxConnected,
-} from "@/lib/video-engine/syntx";
+  createPuterVideo,
+  getPuterErrorText,
+  preloadPuterVideoClient,
+  ProductImageError,
+  validateProductImage,
+} from "@/lib/video-engine/puter";
 import "./studio.css";
 
 const DRAFT_KEY = "kreoflow.video-draft.v1";
@@ -46,7 +49,7 @@ const initialDraft: AdVideoDraft = {
   callToAction: "",
   goal: "sales",
   format: "9:16",
-  duration: "30",
+  duration: "5",
   presenter: "avatar",
   style: "editorial",
   language: "ru-RU",
@@ -68,8 +71,8 @@ const hintCopy: Record<HintId, { title: string; text: string }> = {
     text: "Сформулируй главное обещание без длинного списка преимуществ.",
   },
   script: {
-    title: "Говори естественно",
-    text: "30 секунд — примерно 55–70 слов. Пиши так, как сказал бы вслух.",
+    title: "Опиши один сильный кадр",
+    text: "Сейчас создаётся 5-секундный шот. Опиши движение продукта, камеры и нужное настроение.",
   },
 };
 
@@ -105,11 +108,19 @@ function VideoStudio() {
   const [dismissedHints, setDismissedHints] = useState<HintId[]>([]);
   const [assetName, setAssetName] = useState("");
   const [assetPreview, setAssetPreview] = useState("");
+  const [assetFile, setAssetFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [submission, setSubmission] = useState<
-    "idle" | "saving" | "prepared" | "queued" | "error"
+    "idle" | "generating" | "complete" | "error"
   >("idle");
   const [feedback, setFeedback] = useState("");
+
+  useEffect(() => {
+    void preloadPuterVideoClient().catch(() => {
+      // The actual generation action will surface a useful error if loading fails.
+    });
+  }, []);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -120,6 +131,7 @@ function VideoStudio() {
           setDraft({
             ...initialDraft,
             ...(JSON.parse(savedDraft) as Partial<AdVideoDraft>),
+            duration: "5",
           });
         }
         if (savedHints) setDismissedHints(JSON.parse(savedHints) as HintId[]);
@@ -172,12 +184,11 @@ function VideoStudio() {
     ? draft.script.trim().split(/\s+/).filter(Boolean).length
     : 0;
   const isReady = completedSteps.length === 4;
-  const connected = isSyntxConnected();
-
   function update<K extends keyof AdVideoDraft>(key: K, value: AdVideoDraft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
     setSubmission("idle");
     setFeedback("");
+    setVideoUrl("");
   }
 
   function dismissHint(id: HintId) {
@@ -193,9 +204,27 @@ function VideoStudio() {
   function chooseAsset(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+
+    try {
+      validateProductImage(file);
+    } catch (error) {
+      event.target.value = "";
+      setSubmission("error");
+      setFeedback(
+        error instanceof ProductImageError && error.message.includes("10 MB")
+          ? "Фото продукта должно быть не больше 10 МБ."
+          : "Загрузи фото продукта в PNG, JPG или WebP.",
+      );
+      return;
+    }
+
     if (assetPreview) URL.revokeObjectURL(assetPreview);
+    setAssetFile(file);
     setAssetName(file.name);
     setAssetPreview(URL.createObjectURL(file));
+    setVideoUrl("");
+    setSubmission("idle");
+    setFeedback("");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -206,23 +235,41 @@ function VideoStudio() {
       return;
     }
 
-    setSubmission("saving");
-    setFeedback("");
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-
-    if (!connected) {
-      setSubmission("prepared");
-      setFeedback("Проект сохранён и готов к производству.");
+    if (!assetFile) {
+      setSubmission("error");
+      setFeedback("Добавь фото продукта — по нему будет создано видео.");
       return;
     }
 
+    setSubmission("generating");
+    setFeedback(
+      "Генерация займёт несколько минут. При первом запуске откроется окно подтверждения облачной обработки.",
+    );
+    setVideoUrl("");
+    window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+
     try {
-      const job = await createSyntxVideo(draft);
-      setSubmission("queued");
-      setFeedback(`Проект принят в производство. Номер задачи: ${job.id}.`);
-    } catch {
+      const result = await createPuterVideo(draft, assetFile);
+      setVideoUrl(result.videoUrl);
+      setSubmission("complete");
+      setFeedback("Видео готово. Посмотри результат и скачай MP4 справа.");
+    } catch (error) {
       setSubmission("error");
-      setFeedback("Не удалось запустить производство. Черновик сохранён — можно повторить.");
+      const errorText = getPuterErrorText(error);
+
+      if (/allowance|credit|balance|quota|fund/i.test(errorText)) {
+        setFeedback(
+          "Бесплатная квота облачной генерации закончилась. Пополнение будет предложено до нового запуска.",
+        );
+      } else if (/cancel|closed|denied|auth|sign.?in/i.test(errorText)) {
+        setFeedback(
+          "Генерация не запущена: нужно подтвердить облачную обработку в открывшемся окне.",
+        );
+      } else {
+        setFeedback(
+          "Не удалось создать видео. Черновик сохранён — проверь соединение и попробуй ещё раз.",
+        );
+      }
     }
   }
 
@@ -291,9 +338,9 @@ function VideoStudio() {
             <div>
               <span>Производство</span>
               <strong>Генерация видео</strong>
-              <small>{connected ? "Готово к запуску" : "Проект будет подготовлен"}</small>
+              <small>Готово к запуску</small>
             </div>
-            <i className={connected ? "is-connected" : ""} aria-hidden="true" />
+            <i className="is-connected" aria-hidden="true" />
           </div>
         </aside>
 
@@ -411,8 +458,8 @@ function VideoStudio() {
                   label="Подача"
                   value={draft.presenter}
                   options={[
-                    ["avatar", "AI-ведущий"],
-                    ["voiceover", "Закадровый голос"],
+                    ["avatar", "С человеком"],
+                    ["voiceover", "Под озвучку"],
                     ["product", "Только продукт"],
                   ]}
                   onChange={(value) =>
@@ -438,15 +485,15 @@ function VideoStudio() {
             <section className="studio-form__section" data-complete={completedSteps.includes("script")}>
               <SectionHeading number="04" title="Текст ролика" done={completedSteps.includes("script")} />
               <Field
-                label="Текст ролика"
+                label="Сценарий кадра"
                 htmlFor="script"
-                meta={`${wordCount} слов · ориентир 55–70`}
+                meta={`${wordCount} слов · движение, свет и камера`}
               >
                 <textarea
                   id="script"
                   value={draft.script}
                   onChange={(event) => update("script", event.target.value)}
-                  placeholder="Напиши готовый текст или начни с основной мысли — позже здесь появится AI-помощник"
+                  placeholder="Например: медленное приближение камеры, блик проходит по упаковке, продукт остаётся чётким"
                   rows={6}
                   required
                 />
@@ -474,16 +521,16 @@ function VideoStudio() {
                 <ChoiceGroup
                   label="Длительность"
                   value={draft.duration}
-                  options={[
-                    ["15", "15 сек"],
-                    ["30", "30 сек"],
-                    ["45", "45 сек"],
-                  ]}
+                  options={[["5", "5 сек"]]}
                   onChange={(value) =>
                     update("duration", value as AdVideoDraft["duration"])
                   }
                 />
               </div>
+              <p className="studio-generation-note">
+                Первый результат — один 5-секундный AI-шот без звука. Длинный
+                ролик позже будет собираться из нескольких таких кадров.
+              </p>
               {activeHints.includes("script") && (
                 <Hint id="script" onClose={() => dismissHint("script")} />
               )}
@@ -496,12 +543,10 @@ function VideoStudio() {
                   {feedback || "Можно вернуться позже — всё останется в этом браузере."}
                 </p>
               </div>
-              <button type="submit" disabled={submission === "saving"}>
-                {submission === "saving"
-                  ? "Отправляем…"
-                  : connected
-                    ? "Запустить генерацию"
-                    : "Подготовить проект"}
+              <button type="submit" disabled={submission === "generating"}>
+                {submission === "generating"
+                  ? "Генерируем…"
+                  : "Запустить генерацию"}
                 <ArrowRight aria-hidden="true" />
               </button>
             </footer>
@@ -521,26 +566,52 @@ function VideoStudio() {
 
           <div className={`studio-device studio-device--${draft.format.replace(":", "-")}`}>
             <div className="studio-device__screen">
-              {assetPreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={assetPreview} alt="" />
+              {videoUrl ? (
+                <video
+                  src={videoUrl}
+                  controls
+                  autoPlay
+                  muted
+                  playsInline
+                  aria-label="Сгенерированное видео"
+                />
               ) : (
-                <div className="studio-device__empty">
-                  <Clapperboard aria-hidden="true" />
-                  <span>Добавь фото продукта</span>
-                </div>
+                <>
+                  {assetPreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={assetPreview} alt="" />
+                  ) : (
+                    <div className="studio-device__empty">
+                      <Clapperboard aria-hidden="true" />
+                      <span>Добавь фото продукта</span>
+                    </div>
+                  )}
+                  <div className="studio-device__grade" />
+                  <div className="studio-device__copy">
+                    <span>{draft.productName || "Название продукта"}</span>
+                    <strong>{draft.offer || "Главная мысль рекламного ролика"}</strong>
+                    <small>{draft.callToAction || "Призыв к действию"} <ChevronRight aria-hidden="true" /></small>
+                  </div>
+                  <button type="button" aria-label="Воспроизвести черновой ролик">
+                    <Play aria-hidden="true" fill="currentColor" />
+                  </button>
+                </>
               )}
-              <div className="studio-device__grade" />
-              <div className="studio-device__copy">
-                <span>{draft.productName || "Название продукта"}</span>
-                <strong>{draft.offer || "Главная мысль рекламного ролика"}</strong>
-                <small>{draft.callToAction || "Призыв к действию"} <ChevronRight aria-hidden="true" /></small>
-              </div>
-              <button type="button" aria-label="Воспроизвести черновой ролик">
-                <Play aria-hidden="true" fill="currentColor" />
-              </button>
             </div>
           </div>
+
+          {videoUrl && (
+            <a
+              className="studio-video-download"
+              href={videoUrl}
+              target="_blank"
+              rel="noreferrer"
+              download
+            >
+              Скачать MP4
+              <ArrowRight aria-hidden="true" />
+            </a>
+          )}
 
           <div className="studio-preview__spec">
             <div>
@@ -549,9 +620,9 @@ function VideoStudio() {
                 <small>Подача</small>
                 <strong>
                   {draft.presenter === "avatar"
-                    ? "AI-ведущий"
+                    ? "С человеком"
                     : draft.presenter === "voiceover"
-                      ? "Закадровый голос"
+                      ? "Под озвучку"
                       : "Только продукт"}
                 </strong>
               </span>
@@ -560,7 +631,15 @@ function VideoStudio() {
               <Sparkles aria-hidden="true" />
               <span>
                 <small>Статус</small>
-                <strong>Готов к сборке</strong>
+                <strong>
+                  {submission === "generating"
+                    ? "Генерируем"
+                    : submission === "complete"
+                      ? "Видео готово"
+                      : submission === "error"
+                        ? "Нужна проверка"
+                        : "Готов к запуску"}
+                </strong>
               </span>
             </div>
           </div>
